@@ -9,11 +9,8 @@ import 'services/db_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Cargar preferencia de modo oscuro desde SQLite
-  final dark = await DBService.instance.loadDarkMode();
-
-  runApp(MyApp(initialDarkMode: dark));
+  final darkMode = await DBService.instance.loadDarkMode(); // bool
+  runApp(MyApp(initialDarkMode: darkMode));
 }
 
 class MyApp extends StatefulWidget {
@@ -24,7 +21,7 @@ class MyApp extends StatefulWidget {
       context.findAncestorStateOfType<_MyAppState>();
 
   @override
-  _MyAppState createState() => _MyAppState();
+  State<MyApp> createState() => _MyAppState();
 }
 
 class _MyAppState extends State<MyApp> {
@@ -44,24 +41,51 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'ONG Voluntarios',
+      title: "ONG Voluntarios",
       themeMode: themeMode,
       theme: ThemeData(
-        primarySwatch: Colors.teal,
         brightness: Brightness.light,
+        primaryColor: Colors.teal,
+        scaffoldBackgroundColor: const Color(0xFFF5F5F5),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.teal,
+          foregroundColor: Colors.white,
+          elevation: 2,
+        ),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: Colors.teal,
+          foregroundColor: Colors.white,
+        ),
+        cardTheme: CardTheme(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          elevation: 4,
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        ),
       ),
-      darkTheme: ThemeData(
-        primarySwatch: Colors.teal,
-        brightness: Brightness.dark,
+      darkTheme: ThemeData.dark().copyWith(
+        primaryColor: Colors.teal,
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: Colors.teal,
+          foregroundColor: Colors.white,
+        ),
       ),
       initialRoute: '/splash',
       routes: {
-        '/splash': (c) => const SplashScreen(),
-        '/login': (c) => const LoginScreen(),
-        '/home': (c) => const HomeScreen(),
-        '/list': (c) => const VolunteerListScreen(),
-        '/register': (c) => const VolunteerFormScreen(),
-        '/settings': (c) => const SettingsScreen(),
+        '/splash': (_) => const SplashScreen(),
+        '/login': (_) => const LoginScreen(),
+        '/home': (ctx) {
+          final args = ModalRoute.of(ctx)?.settings.arguments as String?;
+          return HomeScreen(currentUserId: args ?? "demo");
+        },
+        '/list': (ctx) {
+          final args = ModalRoute.of(ctx)?.settings.arguments as String?;
+          return VolunteerListScreen(currentUserId: args ?? "demo");
+        },
+        '/register': (ctx) {
+          final args = ModalRoute.of(ctx)?.settings.arguments as String?;
+          return VolunteerFormScreen(currentUserId: args ?? "demo");
+        },
+        '/settings': (_) => const SettingsScreen(),
       },
     );
   }

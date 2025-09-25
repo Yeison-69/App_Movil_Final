@@ -8,10 +8,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.2
-  sqflite: ^2.3.0
-  path: ^1.8.3
-  uuid: ^3.0.7
+  cupertino_icons: ^1.0.8
+  sqflite_common_ffi: ^2.3.6
+  path: ^1.9.0
+  email_validator: ^2.1.17
+  uuid: ^4.5.1
+
+
+
 
 dev_dependencies:
   flutter_test:

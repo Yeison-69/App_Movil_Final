@@ -1,130 +1,140 @@
 import 'package:flutter/material.dart';
-import 'package:uuid/uuid.dart';
 import '../models/volunteer.dart';
+import '../services/db_service.dart';
+import 'volunteer_form_screen.dart';
 
-class VolunteerFormScreen extends StatefulWidget {
-  const VolunteerFormScreen({Key? key}) : super(key: key);
+class VolunteerListScreen extends StatefulWidget {
+  final String currentUserId;
+  const VolunteerListScreen({Key? key, required this.currentUserId})
+      : super(key: key);
 
   @override
-  _VolunteerFormScreenState createState() => _VolunteerFormScreenState();
+  State<VolunteerListScreen> createState() => _VolunteerListScreenState();
 }
 
-class _VolunteerFormScreenState extends State<VolunteerFormScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
-  final _phoneCtrl = TextEditingController();
-  final _skillsCtrl = TextEditingController();
-  String _availability = 'Fines de semana';
-  Volunteer? editing;
+class _VolunteerListScreenState extends State<VolunteerListScreen> {
+  List<Volunteer> volunteers = [];
+  bool loading = true;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final arg = ModalRoute.of(context)!.settings.arguments;
-    if (arg != null && arg is Volunteer && editing == null) {
-      editing = arg;
-      _nameCtrl.text = editing!.name;
-      _emailCtrl.text = editing!.email;
-      _phoneCtrl.text = editing!.phone;
-      _skillsCtrl.text = editing!.skills;
-      _availability = editing!.availability;
+  void initState() {
+    super.initState();
+    _loadVolunteers();
+  }
+
+  Future<void> _loadVolunteers() async {
+    final data = await DBService.instance.getVolunteers(widget.currentUserId);
+    setState(() {
+      volunteers = data;
+      loading = false;
+    });
+  }
+
+  void _addVolunteer() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VolunteerFormScreen(
+          currentUserId: widget.currentUserId,
+        ),
+      ),
+    );
+
+    if (result != null && result is Volunteer) {
+      await DBService.instance.createVolunteer(result);
+      _loadVolunteers();
+    }
+  }
+
+  void _editVolunteer(Volunteer v) async {
+    if (v.userId != widget.currentUserId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("No puedes editar este voluntario")),
+      );
+      return;
+    }
+
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VolunteerFormScreen(
+          currentUserId: widget.currentUserId,
+          volunteer: v,
+        ),
+      ),
+    );
+
+    if (result != null && result is Volunteer) {
+      await DBService.instance.updateVolunteer(result, widget.currentUserId);
+      _loadVolunteers();
+    }
+  }
+
+  void _deleteVolunteer(Volunteer v) async {
+    if (v.userId != widget.currentUserId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("No puedes eliminar este voluntario")),
+      );
+      return;
+    }
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text("Confirmar"),
+        content: Text("¿Seguro que deseas eliminar a ${v.name}?"),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text("Cancelar")),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text("Eliminar")),
+        ],
+      ),
+    );
+
+    if (ok == true) {
+      await DBService.instance.deleteVolunteer(v.id, widget.currentUserId);
+      _loadVolunteers();
     }
   }
 
   @override
-  void dispose() {
-    _nameCtrl.dispose();
-    _emailCtrl.dispose();
-    _phoneCtrl.dispose();
-    _skillsCtrl.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
-    final id = editing?.id ?? const Uuid().v4();
-    final v = Volunteer(
-      id: id,
-      name: _nameCtrl.text.trim(),
-      email: _emailCtrl.text.trim(),
-      phone: _phoneCtrl.text.trim(),
-      availability: _availability,
-      skills: _skillsCtrl.text.trim(),
-      createdAt: editing?.createdAt ?? DateTime.now().toIso8601String(),
-    );
-    Navigator.pop(context, v);
-  }
-
-  String? _validateEmail(String? val) {
-    if (val == null || val.trim().isEmpty) return 'Ingrese correo';
-    final re = RegExp(r"^[\w\.-]+@[\w\.-]+\.\w+");
-    if (!re.hasMatch(val.trim())) return 'Correo inválido';
-    return null;
-  }
-
-  String? _validateNotEmpty(String? val, String field) {
-    if (val == null || val.trim().isEmpty) return 'Ingrese $field';
-    return null;
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final editingMode = editing != null;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(editingMode ? 'Editar voluntario' : 'Registrar voluntario'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            children: [
-              TextFormField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(labelText: 'Nombre completo'),
-                validator: (v) => _validateNotEmpty(v, 'nombre'),
-              ),
-              TextFormField(
-                controller: _emailCtrl,
-                decoration: const InputDecoration(labelText: 'Correo electrónico'),
-                validator: _validateEmail,
-                keyboardType: TextInputType.emailAddress,
-              ),
-              TextFormField(
-                controller: _phoneCtrl,
-                decoration: const InputDecoration(labelText: 'Teléfono'),
-                validator: (v) => _validateNotEmpty(v, 'teléfono'),
-                keyboardType: TextInputType.phone,
-              ),
-              DropdownButtonFormField<String>(
-                value: _availability,
-                items: ['Fines de semana', 'Entre semana', 'Full-time']
-                    .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                    .toList(),
-                onChanged: (v) => setState(() => _availability = v ?? _availability),
-                decoration: const InputDecoration(labelText: 'Disponibilidad'),
-              ),
-              TextFormField(
-                controller: _skillsCtrl,
-                decoration: const InputDecoration(labelText: 'Habilidades / Observaciones'),
-                maxLines: 3,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: _submit,
-                      child: Text(editingMode ? 'Guardar cambios' : 'Registrar'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+      appBar: AppBar(title: const Text("Mis Voluntarios")),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : volunteers.isEmpty
+              ? const Center(child: Text("No tienes voluntarios registrados."))
+              : ListView.builder(
+                  itemCount: volunteers.length,
+                  itemBuilder: (context, index) {
+                    final v = volunteers[index];
+                    return Card(
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: Colors.teal.shade100,
+                          child: const Icon(Icons.person, color: Colors.teal),
+                        ),
+                        title: Text(v.name,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 16)),
+                        subtitle: Text(
+                          "${v.email}\n${v.phone} • ${v.availability}",
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        isThreeLine: true,
+                        onTap: () => _editVolunteer(v),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                          onPressed: () => _deleteVolunteer(v),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addVolunteer,
+        icon: const Icon(Icons.add),
+        label: const Text("Agregar"),
       ),
     );
   }

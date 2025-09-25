@@ -5,20 +5,28 @@ class AppDrawer extends StatelessWidget {
 
   const AppDrawer({Key? key, required this.currentRoute}) : super(key: key);
 
-  Widget _buildItem(
-      {required BuildContext context,
-      required IconData icon,
-      required String title,
-      required String route}) {
+  Widget _buildItem({
+    required BuildContext context,
+    required String title,
+    required String route,
+    required IconData icon,
+  }) {
+    final isSelected = currentRoute == route;
     return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      selected: currentRoute == route,
+      leading: Icon(icon, color: isSelected ? Colors.teal : Colors.grey),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          color: isSelected ? Colors.teal : null,
+        ),
+      ),
+      selected: isSelected,
       onTap: () {
-        if (currentRoute != route) {
+        if (!isSelected) {
           Navigator.pushReplacementNamed(context, route);
         } else {
-          Navigator.pop(context); // solo cerrar drawer si ya estás en la ruta
+          Navigator.pop(context);
         }
       },
     );
@@ -27,44 +35,67 @@ class AppDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Drawer(
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(
+          topRight: Radius.circular(24),
+          bottomRight: Radius.circular(24),
+        ),
+      ),
       child: Column(
         children: [
           DrawerHeader(
-            decoration: BoxDecoration(color: Colors.teal.shade400),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            decoration: BoxDecoration(
+              color: Colors.teal.shade400,
+              borderRadius: const BorderRadius.only(
+                topRight: Radius.circular(24),
+              ),
+            ),
+            child: Row(
               children: const [
-                Icon(Icons.volunteer_activism, size: 64, color: Colors.white),
-                SizedBox(height: 8),
-                Text(
-                  'ONG Voluntarios',
-                  style: TextStyle(color: Colors.white, fontSize: 18),
+                CircleAvatar(
+                  radius: 32,
+                  backgroundColor: Colors.white,
+                  child: Icon(Icons.volunteer_activism,
+                      size: 40, color: Colors.teal),
                 ),
+                SizedBox(width: 12),
+                Text(
+                  "ONG Voluntarios",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                )
               ],
             ),
           ),
           _buildItem(
-              context: context,
-              icon: Icons.home,
-              title: 'Inicio',
-              route: '/home'),
+            context: context,
+            title: "Inicio",
+            route: "/home",
+            icon: Icons.home,
+          ),
           _buildItem(
-              context: context,
-              icon: Icons.people,
-              title: 'Voluntarios',
-              route: '/list'),
+            context: context,
+            title: "Voluntarios",
+            route: "/list",
+            icon: Icons.people,
+          ),
           _buildItem(
-              context: context,
-              icon: Icons.settings,
-              title: 'Configuración',
-              route: '/settings'),
+            context: context,
+            title: "Configuración",
+            route: "/settings",
+            icon: Icons.settings,
+          ),
           const Spacer(),
-          const Padding(
-            padding: EdgeInsets.all(8.0),
-            child: Text(
-              '© 2025 ONG Demo',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.logout, color: Colors.red),
+            title: const Text("Cerrar sesión"),
+            onTap: () {
+              Navigator.pushReplacementNamed(context, '/login');
+            },
           ),
         ],
       ),
